@@ -5,6 +5,7 @@ import com.donutshop.config.ConfigManager;
 import com.donutshop.economy.EconomyManager;
 import com.donutshop.util.Inventories;
 import com.donutshop.util.ItemBuilder;
+import com.donutshop.util.Text;
 import com.donutshop.util.NumberFormatter;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
@@ -82,7 +83,7 @@ public class ConfirmationGUI implements InventoryHolder, Listener {
         String itemDisplayName = getItemDisplayName(data.shopItem);
         String title = "<white>ʙᴜʏ " + itemDisplayName;
 
-        Inventory inv = Bukkit.createInventory(this, GUI_SIZE, MiniMessage.miniMessage().deserialize(title));
+        Inventory inv = Bukkit.createInventory(this, GUI_SIZE, Text.menu(title));
 
         // Fill with filler
         Material fillerMat;
@@ -95,20 +96,6 @@ public class ConfirmationGUI implements InventoryHolder, Listener {
         for (int i = 0; i < GUI_SIZE; i++) {
             inv.setItem(i, filler);
         }
-
-        Material itemMat = Material.valueOf(data.shopItem.getMaterial());
-        int amount = data.amount;
-
-        // Item display in center — use custom name if set
-        ItemBuilder itemBuilder = new ItemBuilder(itemMat);
-        if (data.shopItem.getName() != null && !data.shopItem.getName().isEmpty()) {
-            itemBuilder.rawName(data.shopItem.getName());
-        } else {
-            itemBuilder.rawName("<white>" + itemDisplayName);
-        }
-        itemBuilder.rawLore(List.of("", "<gray>ᴀᴍᴏᴜɴᴛ: <white>" + amount));
-        itemBuilder.amount(Math.min(amount, itemMat.getMaxStackSize()));
-        inv.setItem(SLOT_ITEM, itemBuilder.build());
 
         // Remove/Add buttons
         inv.setItem(SLOT_REMOVE_1, buildButton(configManager.getConfirmDecrease1()));
@@ -129,6 +116,27 @@ public class ConfirmationGUI implements InventoryHolder, Listener {
         }
         inv.setItem(SLOT_BACK, backBuilder.build());
 
+        setAmountItems(inv, data, itemDisplayName);
+
+        player.openInventory(inv);
+    }
+
+    /** The three slots that depend on the chosen amount. */
+    private void setAmountItems(Inventory inv, ConfirmationData data, String itemDisplayName) {
+        Material itemMat = Material.valueOf(data.shopItem.getMaterial());
+        int amount = data.amount;
+
+        // Item display in center — use custom name if set
+        ItemBuilder itemBuilder = new ItemBuilder(itemMat);
+        if (data.shopItem.getName() != null && !data.shopItem.getName().isEmpty()) {
+            itemBuilder.rawName(data.shopItem.getName());
+        } else {
+            itemBuilder.rawName("<white>" + itemDisplayName);
+        }
+        itemBuilder.rawLore(List.of("", "<gray>ᴀᴍᴏᴜɴᴛ: <white>" + amount));
+        itemBuilder.amount(Math.min(amount, itemMat.getMaxStackSize()));
+        inv.setItem(SLOT_ITEM, itemBuilder.build());
+
         // Cost info — use per-category currency symbol
         String currencySymbol = resolveCurrencySymbol(data.returnCategory);
         double totalCost = data.shopItem.getBuyPrice() * amount;
@@ -145,18 +153,24 @@ public class ConfirmationGUI implements InventoryHolder, Listener {
                 .rawName(confirmBtn.getName())
                 .rawLore(List.of("", "<gray>ᴄʟɪᴄᴋ ᴛᴏ ʙᴜʏ <white>" + amount + "x " + itemDisplayName))
                 .build());
+    }
 
-        player.openInventory(inv);
+    /**
+     * Amount buttons edit the menu that is already open. Reopening it re-sends the window and re-runs
+     * every advancement inventory trigger, although the title and buttons do not change.
+     */
+    private void updateAmount(Inventory inv, ConfirmationData data) {
+        setAmountItems(inv, data, getItemDisplayName(data.shopItem));
     }
 
     @EventHandler
     public void onDrag(InventoryDragEvent event) {
-        if (event.getInventory().getHolder() instanceof ConfirmationGUI) event.setCancelled(true);
+        if (event.getInventory().getHolder(false) instanceof ConfirmationGUI) event.setCancelled(true);
     }
 
     @EventHandler
     public void onClick(InventoryClickEvent event) {
-        if (!(event.getInventory().getHolder() instanceof ConfirmationGUI)) return;
+        if (!(event.getInventory().getHolder(false) instanceof ConfirmationGUI)) return;
         event.setCancelled(true);
 
         if (!(event.getWhoClicked() instanceof Player player)) return;
@@ -172,32 +186,32 @@ public class ConfirmationGUI implements InventoryHolder, Listener {
             case SLOT_REMOVE_64:
                 data.amount = Math.max(1, data.amount - 64);
                 playSound(player, configManager.getSoundNavigate());
-                refreshInventory(player, data);
+                updateAmount(event.getInventory(), data);
                 break;
             case SLOT_REMOVE_10:
                 data.amount = Math.max(1, data.amount - 10);
                 playSound(player, configManager.getSoundNavigate());
-                refreshInventory(player, data);
+                updateAmount(event.getInventory(), data);
                 break;
             case SLOT_REMOVE_1:
                 data.amount = Math.max(1, data.amount - 1);
                 playSound(player, configManager.getSoundNavigate());
-                refreshInventory(player, data);
+                updateAmount(event.getInventory(), data);
                 break;
             case SLOT_ADD_1:
                 data.amount = Math.min(64, data.amount + 1);
                 playSound(player, configManager.getSoundNavigate());
-                refreshInventory(player, data);
+                updateAmount(event.getInventory(), data);
                 break;
             case SLOT_ADD_10:
                 data.amount = Math.min(64, data.amount + 10);
                 playSound(player, configManager.getSoundNavigate());
-                refreshInventory(player, data);
+                updateAmount(event.getInventory(), data);
                 break;
             case SLOT_ADD_64:
                 data.amount = Math.min(64, data.amount + 64);
                 playSound(player, configManager.getSoundNavigate());
-                refreshInventory(player, data);
+                updateAmount(event.getInventory(), data);
                 break;
             case SLOT_BACK:
                 playSound(player, configManager.getSoundNavigate());
@@ -380,12 +394,12 @@ public class ConfirmationGUI implements InventoryHolder, Listener {
 
     @EventHandler
     public void onClose(InventoryCloseEvent event) {
-        if (!(event.getInventory().getHolder() instanceof ConfirmationGUI)) return;
+        if (!(event.getInventory().getHolder(false) instanceof ConfirmationGUI)) return;
         UUID uuid = event.getPlayer().getUniqueId();
         Runnable cleanup = () -> playerData.remove(uuid);
         event.getPlayer().getScheduler().runDelayed(plugin, task -> {
             Player p = Bukkit.getPlayer(uuid);
-            if (p == null || !(p.getOpenInventory().getTopInventory().getHolder() instanceof ConfirmationGUI)) {
+            if (p == null || !(p.getOpenInventory().getTopInventory().getHolder(false) instanceof ConfirmationGUI)) {
                 cleanup.run();
             }
         }, cleanup, 1);

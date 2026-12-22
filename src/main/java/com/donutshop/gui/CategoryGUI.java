@@ -5,6 +5,7 @@ import com.donutshop.config.ConfigManager;
 import com.donutshop.economy.EconomyManager;
 import com.donutshop.util.Inventories;
 import com.donutshop.util.ItemBuilder;
+import com.donutshop.util.Text;
 import com.donutshop.util.NumberFormatter;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
@@ -57,7 +58,7 @@ public class CategoryGUI implements InventoryHolder, Listener {
         playerCategories.put(uuid, category);
 
         String title = category.getGuiTitle();
-        Inventory inv = Bukkit.createInventory(this, GUI_SIZE, MiniMessage.miniMessage().deserialize(title));
+        Inventory inv = Bukkit.createInventory(this, GUI_SIZE, Text.menu(title));
 
         // Fill entire inventory with filler panes
         Material fillerMat;
@@ -185,20 +186,20 @@ public class CategoryGUI implements InventoryHolder, Listener {
 
         // Build lore from configurable format
         List<String> loreFormat = configManager.getItemLoreFormat();
-        List<String> lore = new ArrayList<>();
+        String costStr = shopItem.getBuyPrice() >= 0
+                ? currencySymbol + NumberFormatter.format(shopItem.getBuyPrice())
+                : "<red>Not for sale";
+        String sellStr;
+        if (shopItem.isCommandItem()) {
+            sellStr = "<red>Cannot sell";
+        } else {
+            sellStr = shopItem.getSellPrice() >= 0
+                    ? currencySymbol + NumberFormatter.format(shopItem.getSellPrice())
+                    : "<red>Cannot sell";
+        }
+        String plainName = shopItem.getName() != null ? stripColors(shopItem.getName()) : formatMaterialName(mat);
+        List<String> lore = new ArrayList<>(loreFormat.size());
         for (String line : loreFormat) {
-            String costStr = shopItem.getBuyPrice() >= 0
-                    ? currencySymbol + NumberFormatter.format(shopItem.getBuyPrice())
-                    : "<red>Not for sale";
-            String sellStr;
-            if (shopItem.isCommandItem()) {
-                sellStr = "<red>Cannot sell";
-            } else {
-                sellStr = shopItem.getSellPrice() >= 0
-                        ? currencySymbol + NumberFormatter.format(shopItem.getSellPrice())
-                        : "<red>Cannot sell";
-            }
-            String plainName = shopItem.getName() != null ? stripColors(shopItem.getName()) : formatMaterialName(mat);
             lore.add(line
                     .replace("{cost}", costStr)
                     .replace("{buy}", costStr)
@@ -221,12 +222,12 @@ public class CategoryGUI implements InventoryHolder, Listener {
 
     @EventHandler
     public void onDrag(InventoryDragEvent event) {
-        if (event.getInventory().getHolder() instanceof CategoryGUI) event.setCancelled(true);
+        if (event.getInventory().getHolder(false) instanceof CategoryGUI) event.setCancelled(true);
     }
 
     @EventHandler
     public void onClick(InventoryClickEvent event) {
-        if (!(event.getInventory().getHolder() instanceof CategoryGUI)) return;
+        if (!(event.getInventory().getHolder(false) instanceof CategoryGUI)) return;
         event.setCancelled(true);
 
         if (!(event.getWhoClicked() instanceof Player player)) return;
@@ -444,7 +445,7 @@ public class CategoryGUI implements InventoryHolder, Listener {
 
     @EventHandler
     public void onClose(InventoryCloseEvent event) {
-        if (!(event.getInventory().getHolder() instanceof CategoryGUI)) return;
+        if (!(event.getInventory().getHolder(false) instanceof CategoryGUI)) return;
         UUID uuid = event.getPlayer().getUniqueId();
         Runnable cleanup = () -> {
             playerSlotMappings.remove(uuid);
@@ -453,7 +454,7 @@ public class CategoryGUI implements InventoryHolder, Listener {
         };
         event.getPlayer().getScheduler().runDelayed(plugin, task -> {
             Player p = Bukkit.getPlayer(uuid);
-            if (p == null || !(p.getOpenInventory().getTopInventory().getHolder() instanceof CategoryGUI)) {
+            if (p == null || !(p.getOpenInventory().getTopInventory().getHolder(false) instanceof CategoryGUI)) {
                 cleanup.run();
             }
         }, cleanup, 1);

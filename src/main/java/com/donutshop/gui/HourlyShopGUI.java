@@ -5,6 +5,7 @@ import com.donutshop.config.ConfigManager;
 import com.donutshop.hourly.HourlyItem;
 import com.donutshop.hourly.HourlyItemManager;
 import com.donutshop.util.ItemBuilder;
+import com.donutshop.util.Text;
 import com.donutshop.util.NumberFormatter;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -17,6 +18,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
@@ -55,7 +57,7 @@ public class HourlyShopGUI implements InventoryHolder, Listener {
 
         String title = configManager.getHourlyShopGuiTitle();
         Inventory inv = Bukkit.createInventory(this, GUI_SIZE,
-                MiniMessage.miniMessage().deserialize(title));
+                Text.menu(title));
 
         // Filler
         Material fillerMat = parseMaterial(configManager.getMainMenuFillerMaterial(), Material.BLACK_STAINED_GLASS_PANE);
@@ -150,12 +152,12 @@ public class HourlyShopGUI implements InventoryHolder, Listener {
 
     @EventHandler
     public void onDrag(InventoryDragEvent event) {
-        if (event.getInventory().getHolder() instanceof HourlyShopGUI) event.setCancelled(true);
+        if (event.getInventory().getHolder(false) instanceof HourlyShopGUI) event.setCancelled(true);
     }
 
     @EventHandler
     public void onClick(InventoryClickEvent event) {
-        if (!(event.getInventory().getHolder() instanceof HourlyShopGUI)) return;
+        if (!(event.getInventory().getHolder(false) instanceof HourlyShopGUI)) return;
         event.setCancelled(true);
 
         if (!(event.getWhoClicked() instanceof Player player)) return;
@@ -187,6 +189,11 @@ public class HourlyShopGUI implements InventoryHolder, Listener {
         plugin.getHourlyConfirmationGUI().open(player, hourlyItem);
     }
 
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        playerSlotMappings.remove(event.getPlayer().getUniqueId());
+    }
+
     // ── Helpers ───────────────────────────────────────────────
 
     /**
@@ -204,14 +211,14 @@ public class HourlyShopGUI implements InventoryHolder, Listener {
             nameComponent = LegacyComponentSerializer.legacyAmpersand().deserialize(rawName)
                     .decoration(TextDecoration.ITALIC, false);
         } else {
-            nameComponent = MiniMessage.miniMessage().deserialize("<!italic>" + (rawName != null ? rawName : ""));
+            nameComponent = Text.menu("<!italic>" + (rawName != null ? rawName : ""));
         }
         meta.displayName(nameComponent);
 
         // Lore via MiniMessage
         List<Component> lore = new ArrayList<>();
         for (String line : loreLines) {
-            lore.add(MiniMessage.miniMessage().deserialize("<!italic>" + line));
+            lore.add(Text.menu("<!italic>" + line));
         }
         meta.lore(lore);
 

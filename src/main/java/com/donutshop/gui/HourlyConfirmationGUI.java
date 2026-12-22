@@ -7,6 +7,7 @@ import com.donutshop.hourly.HourlyItem;
 import com.donutshop.hourly.HourlyItemManager;
 import com.donutshop.util.Inventories;
 import com.donutshop.util.ItemBuilder;
+import com.donutshop.util.Text;
 import com.donutshop.util.NumberFormatter;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -94,7 +95,7 @@ public class HourlyConfirmationGUI implements InventoryHolder, Listener {
         String itemDisplayName = stripColors(item.getName());
         String title = "<white>ʙᴜʏ " + itemDisplayName;
         Inventory inv = Bukkit.createInventory(this, GUI_SIZE,
-                MiniMessage.miniMessage().deserialize(title));
+                Text.menu(title));
 
         // Filler
         Material fillerMat;
@@ -107,23 +108,6 @@ public class HourlyConfirmationGUI implements InventoryHolder, Listener {
         for (int i = 0; i < GUI_SIZE; i++) {
             inv.setItem(i, filler);
         }
-
-        int amount = data.amount;
-        Material mat = parseMaterial(item.getMaterial(), Material.STONE);
-
-        // Centre item display
-        List<String> centerLore = new ArrayList<>(item.getLore());
-        centerLore.add("");
-        centerLore.add("<gray>ᴀᴍᴏᴜɴᴛ: <white>" + amount);
-        if (item.getPurchaseLimit() > 0) {
-            int bought = plugin.getHourlyItemManager().getPurchaseCount(player.getUniqueId(), item.getId());
-            centerLore.add("<gray>ʙᴏᴜɢʜᴛ: <yellow>" + bought + "<gray>/" + item.getPurchaseLimit());
-        }
-        ItemStack icon = buildItemStack(mat, item.getName(), centerLore, amount);
-        ItemMeta iconMeta = icon.getItemMeta();
-        item.applyDisplay(iconMeta);
-        if (iconMeta != null) icon.setItemMeta(iconMeta);
-        inv.setItem(SLOT_ITEM, icon);
 
         // Amount buttons
         inv.setItem(SLOT_REMOVE_64, buildButton(configManager.getConfirmDecrease64()));
@@ -143,6 +127,31 @@ public class HourlyConfirmationGUI implements InventoryHolder, Listener {
             } catch (IllegalArgumentException ignored) {}
         }
         inv.setItem(SLOT_BACK, backBuilder.build());
+
+        setAmountItems(player, inv, data, itemDisplayName);
+
+        player.openInventory(inv);
+    }
+
+    /** The three slots that depend on the chosen amount. */
+    private void setAmountItems(Player player, Inventory inv, HourlyConfirmData data, String itemDisplayName) {
+        HourlyItem item = data.hourlyItem;
+        int amount = data.amount;
+        Material mat = parseMaterial(item.getMaterial(), Material.STONE);
+
+        // Centre item display
+        List<String> centerLore = new ArrayList<>(item.getLore());
+        centerLore.add("");
+        centerLore.add("<gray>ᴀᴍᴏᴜɴᴛ: <white>" + amount);
+        if (item.getPurchaseLimit() > 0) {
+            int bought = plugin.getHourlyItemManager().getPurchaseCount(player.getUniqueId(), item.getId());
+            centerLore.add("<gray>ʙᴏᴜɢʜᴛ: <yellow>" + bought + "<gray>/" + item.getPurchaseLimit());
+        }
+        ItemStack icon = buildItemStack(mat, item.getName(), centerLore, amount);
+        ItemMeta iconMeta = icon.getItemMeta();
+        item.applyDisplay(iconMeta);
+        if (iconMeta != null) icon.setItemMeta(iconMeta);
+        inv.setItem(SLOT_ITEM, icon);
 
         // Cost info
         String currencySymbol = configManager.getCurrencySymbol();
@@ -165,20 +174,32 @@ public class HourlyConfirmationGUI implements InventoryHolder, Listener {
                 .rawName(confirmBtn.getName())
                 .rawLore(List.of("", "<gray>ᴄʟɪᴄᴋ ᴛᴏ ʙᴜʏ <white>" + amount + "x " + itemDisplayName))
                 .build());
+    }
 
-        player.openInventory(inv);
+    /**
+     * Amount buttons edit the menu that is already open. Reopening it re-sends the window and re-runs
+     * every advancement inventory trigger, although the title and buttons do not change.
+     */
+    private void updateAmount(Player player, Inventory inv, HourlyConfirmData data) {
+        int max = maxAmount(player, data.hourlyItem);
+        if (max <= 0) {
+            refreshInventory(player, data); // bounces back to the hourly shop
+            return;
+        }
+        data.amount = Math.max(1, Math.min(data.amount, max));
+        setAmountItems(player, inv, data, stripColors(data.hourlyItem.getName()));
     }
 
     // ── Click handling ─────────────────────────────────────────
 
     @EventHandler
     public void onDrag(InventoryDragEvent event) {
-        if (event.getInventory().getHolder() instanceof HourlyConfirmationGUI) event.setCancelled(true);
+        if (event.getInventory().getHolder(false) instanceof HourlyConfirmationGUI) event.setCancelled(true);
     }
 
     @EventHandler
     public void onClick(InventoryClickEvent event) {
-        if (!(event.getInventory().getHolder() instanceof HourlyConfirmationGUI)) return;
+        if (!(event.getInventory().getHolder(false) instanceof HourlyConfirmationGUI)) return;
         event.setCancelled(true);
 
         if (!(event.getWhoClicked() instanceof Player player)) return;
@@ -196,32 +217,32 @@ public class HourlyConfirmationGUI implements InventoryHolder, Listener {
             case SLOT_REMOVE_64 -> {
                 data.amount = Math.max(1, data.amount - MAX_BULK_AMOUNT);
                 playSound(player, configManager.getSoundNavigate());
-                refreshInventory(player, data);
+                updateAmount(player, event.getInventory(), data);
             }
             case SLOT_REMOVE_10 -> {
                 data.amount = Math.max(1, data.amount - 10);
                 playSound(player, configManager.getSoundNavigate());
-                refreshInventory(player, data);
+                updateAmount(player, event.getInventory(), data);
             }
             case SLOT_REMOVE_1 -> {
                 data.amount = Math.max(1, data.amount - 1);
                 playSound(player, configManager.getSoundNavigate());
-                refreshInventory(player, data);
+                updateAmount(player, event.getInventory(), data);
             }
             case SLOT_ADD_1 -> {
                 data.amount = Math.min(max, data.amount + 1);
                 playSound(player, configManager.getSoundNavigate());
-                refreshInventory(player, data);
+                updateAmount(player, event.getInventory(), data);
             }
             case SLOT_ADD_10 -> {
                 data.amount = Math.min(max, data.amount + 10);
                 playSound(player, configManager.getSoundNavigate());
-                refreshInventory(player, data);
+                updateAmount(player, event.getInventory(), data);
             }
             case SLOT_ADD_64 -> {
                 data.amount = Math.min(max, data.amount + MAX_BULK_AMOUNT);
                 playSound(player, configManager.getSoundNavigate());
-                refreshInventory(player, data);
+                updateAmount(player, event.getInventory(), data);
             }
             case SLOT_BACK -> {
                 playSound(player, configManager.getSoundNavigate());
@@ -376,12 +397,12 @@ public class HourlyConfirmationGUI implements InventoryHolder, Listener {
 
     @EventHandler
     public void onClose(InventoryCloseEvent event) {
-        if (!(event.getInventory().getHolder() instanceof HourlyConfirmationGUI)) return;
+        if (!(event.getInventory().getHolder(false) instanceof HourlyConfirmationGUI)) return;
         UUID uuid = event.getPlayer().getUniqueId();
         Runnable cleanup = () -> playerData.remove(uuid);
         event.getPlayer().getScheduler().runDelayed(plugin, task -> {
             Player p = Bukkit.getPlayer(uuid);
-            if (p == null || !(p.getOpenInventory().getTopInventory().getHolder() instanceof HourlyConfirmationGUI)) {
+            if (p == null || !(p.getOpenInventory().getTopInventory().getHolder(false) instanceof HourlyConfirmationGUI)) {
                 cleanup.run();
             }
         }, cleanup, 1);
@@ -414,13 +435,13 @@ public class HourlyConfirmationGUI implements InventoryHolder, Listener {
             nameComponent = LegacyComponentSerializer.legacyAmpersand().deserialize(rawName)
                     .decoration(TextDecoration.ITALIC, false);
         } else {
-            nameComponent = MiniMessage.miniMessage().deserialize("<!italic>" + (rawName != null ? rawName : ""));
+            nameComponent = Text.menu("<!italic>" + (rawName != null ? rawName : ""));
         }
         meta.displayName(nameComponent);
 
         List<Component> lore = new ArrayList<>();
         for (String line : loreLines) {
-            lore.add(MiniMessage.miniMessage().deserialize("<!italic>" + line));
+            lore.add(Text.menu("<!italic>" + line));
         }
         meta.lore(lore);
 

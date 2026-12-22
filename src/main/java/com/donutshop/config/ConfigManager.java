@@ -22,7 +22,8 @@ public class ConfigManager {
     private boolean useSmallCaps;
 
     private boolean prefixEnabled;
-    private final Map<String, String> messages = new LinkedHashMap<>();
+    // Swapped as a whole on reload: GUI clicks read it from other Folia region threads.
+    private volatile Map<String, String> messages = new LinkedHashMap<>();
 
     private String mainMenuTitle;
     private int mainMenuSize;
@@ -125,14 +126,15 @@ public class ConfigManager {
     // ── Messages ──────────────────────────────────────────────
 
     private void loadMessages(FileConfiguration config) {
-        messages.clear();
+        Map<String, String> loaded = new LinkedHashMap<>();
         prefixEnabled = config.getBoolean("messages.prefix-enabled", true);
         ConfigurationSection section = config.getConfigurationSection("messages");
-        if (section == null) return;
-
-        for (String key : section.getKeys(false)) {
-            messages.put(key, section.getString(key, ""));
+        if (section != null) {
+            for (String key : section.getKeys(false)) {
+                loaded.put(key, section.getString(key, ""));
+            }
         }
+        messages = loaded;
     }
 
     // ── Main Menu ─────────────────────────────────────────────

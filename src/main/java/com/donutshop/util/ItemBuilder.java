@@ -37,7 +37,7 @@ public class ItemBuilder {
 
     /** Set display name without small caps conversion. */
     public ItemBuilder rawName(String name) {
-        meta.displayName(MINI.deserialize("<!italic>" + name));
+        meta.displayName(Text.menu("<!italic>" + name));
         return this;
     }
 
@@ -53,7 +53,7 @@ public class ItemBuilder {
     /** Set lore lines without small caps conversion. */
     public ItemBuilder rawLore(List<String> lines) {
         List<Component> lore = lines.stream()
-                .map(line -> MINI.deserialize("<!italic>" + line))
+                .map(line -> Text.menu("<!italic>" + line))
                 .collect(Collectors.toList());
         meta.lore(lore);
         return this;

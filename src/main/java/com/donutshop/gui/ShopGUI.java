@@ -3,6 +3,7 @@ package com.donutshop.gui;
 import com.donutshop.DonutShop;
 import com.donutshop.config.ConfigManager;
 import com.donutshop.util.ItemBuilder;
+import com.donutshop.util.Text;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -33,7 +34,7 @@ public class ShopGUI implements InventoryHolder, Listener {
         int size = configManager.getMainMenuSize();
         String title = configManager.getMainMenuTitle();
 
-        Inventory inv = Bukkit.createInventory(this, size, MiniMessage.miniMessage().deserialize(title));
+        Inventory inv = Bukkit.createInventory(this, size, Text.menu(title));
 
         // Fill with filler (black glass panes)
         if (configManager.isMainMenuFillerEnabled()) {
@@ -94,12 +95,12 @@ public class ShopGUI implements InventoryHolder, Listener {
 
     @EventHandler
     public void onDrag(InventoryDragEvent event) {
-        if (event.getInventory().getHolder() instanceof ShopGUI) event.setCancelled(true);
+        if (event.getInventory().getHolder(false) instanceof ShopGUI) event.setCancelled(true);
     }
 
     @EventHandler
     public void onClick(InventoryClickEvent event) {
-        if (!(event.getInventory().getHolder() instanceof ShopGUI)) return;
+        if (!(event.getInventory().getHolder(false) instanceof ShopGUI)) return;
         event.setCancelled(true);
 
         if (!(event.getWhoClicked() instanceof Player player)) return;

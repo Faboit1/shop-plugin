@@ -172,6 +172,7 @@ public class DonutShop extends JavaPlugin {
 
     public void reload() {
         configManager.reload();
+        com.donutshop.util.Text.clear();
         economyManager = new EconomyManager(
             this,
             configManager.getEconomyProvider(),
