@@ -112,14 +112,18 @@ public class HourlyConfirmationGUI implements InventoryHolder, Listener {
         Material mat = parseMaterial(item.getMaterial(), Material.STONE);
 
         // Centre item display
-        List<String> centerLore = new ArrayList<>();
+        List<String> centerLore = new ArrayList<>(item.getLore());
         centerLore.add("");
         centerLore.add("<gray>ᴀᴍᴏᴜɴᴛ: <white>" + amount);
         if (item.getPurchaseLimit() > 0) {
             int bought = plugin.getHourlyItemManager().getPurchaseCount(player.getUniqueId(), item.getId());
             centerLore.add("<gray>ʙᴏᴜɢʜᴛ: <yellow>" + bought + "<gray>/" + item.getPurchaseLimit());
         }
-        inv.setItem(SLOT_ITEM, buildItemStack(mat, item.getName(), centerLore, amount));
+        ItemStack icon = buildItemStack(mat, item.getName(), centerLore, amount);
+        ItemMeta iconMeta = icon.getItemMeta();
+        item.applyDisplay(iconMeta);
+        if (iconMeta != null) icon.setItemMeta(iconMeta);
+        inv.setItem(SLOT_ITEM, icon);
 
         // Amount buttons
         inv.setItem(SLOT_REMOVE_64, buildButton(configManager.getConfirmDecrease64()));

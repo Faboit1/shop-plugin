@@ -133,7 +133,11 @@ public class HourlyShopGUI implements InventoryHolder, Listener {
             loreLines.add("");
             loreLines.add("<yellow>ᴄʟɪᴄᴋ ᴛᴏ ʙᴜʏ!");
 
-            inv.setItem(slot, buildItemStack(mat, hourlyItem.getName(), loreLines));
+            ItemStack icon = buildItemStack(mat, hourlyItem.getName(), loreLines);
+            ItemMeta iconMeta = icon.getItemMeta();
+            hourlyItem.applyDisplay(iconMeta);
+            if (iconMeta != null) icon.setItemMeta(iconMeta);
+            inv.setItem(slot, icon);
             slotMapping.put(slot, hourlyItem);
         }
 

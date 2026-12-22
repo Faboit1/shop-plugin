@@ -1,5 +1,7 @@
 package com.donutshop.hourly;
 
+import org.bukkit.inventory.meta.ItemMeta;
+
 import java.util.Collections;
 import java.util.List;
 
@@ -18,6 +20,8 @@ public class HourlyItem {
     private final double cost;       // -1 = free
     private final List<String> commands; // Executed as console when type=command
     private final int purchaseLimit; // Max purchases per player per hour; -1 = unlimited
+    private Boolean glint;           // null = vanilla default
+    private int customModelData;     // <= 0 = none
 
     public HourlyItem(String id, String type, String material, String name,
                       List<String> lore, int weight, double cost, List<String> commands,
@@ -42,6 +46,21 @@ public class HourlyItem {
     public double getCost() { return cost; }
     public List<String> getCommands() { return commands; }
     public int getPurchaseLimit() { return purchaseLimit; }
+
+    public Boolean getGlint() { return glint; }
+    public int getCustomModelData() { return customModelData; }
+
+    public HourlyItem withDisplay(Boolean glint, int customModelData) {
+        this.glint = glint;
+        this.customModelData = customModelData;
+        return this;
+    }
+
+    public void applyDisplay(ItemMeta meta) {
+        if (meta == null) return;
+        if (glint != null) meta.setEnchantmentGlintOverride(glint);
+        if (customModelData > 0) meta.setCustomModelData(customModelData);
+    }
 
     public boolean isCommandItem() {
         return "command".equalsIgnoreCase(type);

@@ -34,6 +34,8 @@ public class HourlyItemManager {
 
     private static final long MILLIS_PER_HOUR = 3_600_000L;
 
+    private volatile long lastRefreshHour = System.currentTimeMillis() / MILLIS_PER_HOUR;
+
     public HourlyItemManager(DonutShop plugin) {
         this.plugin = plugin;
     }
@@ -111,7 +113,9 @@ public class HourlyItemManager {
             }
 
             newPool.add(new HourlyItem(id, type, material, name, lore, weight, cost, commands,
-                    sec.getInt("purchaselimit", -1)));
+                    sec.getInt("purchaselimit", -1))
+                    .withDisplay(sec.isSet("glint") ? sec.getBoolean("glint") : null,
+                            sec.getInt("custom-model-data", 0)));
         }
 
         itemPool = newPool;
@@ -187,18 +191,20 @@ public class HourlyItemManager {
     // ── Scheduling ────────────────────────────────────────────
 
     private void scheduleHourlyRefresh() {
-        long now = System.currentTimeMillis();
-        // Calculate milliseconds until the start of the next full hour
-        long nextHourMs = (now / MILLIS_PER_HOUR + 1) * MILLIS_PER_HOUR;
-        long delayMs = nextHourMs - now;
-        long delayTicks = Math.max(1L, delayMs / 50L);    // 1 tick = 50 ms
-        long periodTicks = 72_000L;                         // 1 hour = 3600 s * 20 ticks/s
+        lastRefreshHour = System.currentTimeMillis() / MILLIS_PER_HOUR;
 
+        // Follow the wall clock: tick-counted delays drift when the server lags
         scheduledTask = Bukkit.getGlobalRegionScheduler().runAtFixedRate(
                 plugin,
-                task -> this.refresh(),
-                delayTicks,
-                periodTicks
+                task -> {
+                    long hour = System.currentTimeMillis() / MILLIS_PER_HOUR;
+                    if (hour > lastRefreshHour) {
+                        lastRefreshHour = hour;
+                        refresh();
+                    }
+                },
+                1L,
+                1L
         );
     }
 
